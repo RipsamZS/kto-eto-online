@@ -1183,7 +1183,9 @@ export class GameRoom {
         // Private rooms are joinable only when the player supplies the exact code.
       }
 
-      if (this.partyState || (this.gameId === "who-am-i" && this.gamePhase !== "lobby")) {
+      // В «Элиас» разрешаем подключение новых игроков даже после старта.
+      // Остальные игры сохраняют прежнее ограничение.
+      if ((this.partyState && this.gameId !== "alias") || (this.gameId === "who-am-i" && this.gamePhase !== "lobby")) {
         reply({ ok:false, message:"Игра уже началась. Для следующей партии создай новую комнату." });
         return;
       }
@@ -1211,6 +1213,18 @@ export class GameRoom {
         avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
         seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
       });
+      // Подхватываем вошедшего игрока в текущую партию «Элиас», не сбивая текущий ход.
+      if (this.gameId === "alias" && this.partyState && this.partyState.phase !== "finished") {
+        const s = this.partyState;
+        s.players[playerId] = this.playerProfiles.get(playerId);
+        s.order.push(playerId);
+        const counts = Object.values(s.teams || {}).reduce((acc, team) => { acc[team] = (acc[team] || 0) + 1; return acc; }, {});
+        const team = ["A","B"].sort((a,b) => (counts[a] || 0) - (counts[b] || 0))[0];
+        s.teams[playerId] = team;
+        this.aliasTeams = this.aliasTeams || {};
+        this.aliasTeams[playerId] = team;
+        this.partySendState();
+      }
       reply({
         ok: true,
         pack: this.pack,
