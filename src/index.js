@@ -110,7 +110,7 @@ export class GameRoom {
   rosterData() {
     const players = [...this.players.keys()].map((id, index) => {
       const profile = this.playerProfiles.get(id) || {};
-      return { id, number: index + 1, nickname: profile.nickname || "Игрок " + (index + 1), avatar: profile.avatar || "", seatIndex: Number.isInteger(profile.seatIndex) ? profile.seatIndex : null, team: this.aliasTeams?.[id] || null, isHost: id === this.hostPlayerId, testBot: profile.testBot === true };
+      return { id, number: index + 1, nickname: profile.nickname || "Игрок " + (index + 1), avatar: profile.avatar || "", seatIndex: Number.isInteger(profile.seatIndex) ? profile.seatIndex : null, team: this.aliasTeams?.[id] || null, ready: this.ready.has(id), isHost: id === this.hostPlayerId, testBot: profile.testBot === true };
     });
     return { players, playersCount: players.length, maxPlayers: this.maxPlayers, hostPlayerId: this.hostPlayerId };
   }
@@ -441,6 +441,39 @@ export class GameRoom {
 
   async partyHandleAction(playerId, action, payload) {
     const s=this.partyState, ids=[...this.players.keys()];
+    if (this.gameId === "alias" && action === "alias-ready") {
+      if (s && s.phase !== "finished") return {ok:false,message:"Партия уже идёт."};
+      if (!this.players.has(playerId)) return {ok:false,message:"Сначала войди в комнату."};
+      if (this.ready.has(playerId)) this.ready.delete(playerId); else this.ready.add(playerId);
+      this.broadcastRoster();
+      if (playerId === this.hostPlayerId && this.ready.size === this.players.size && this.players.size > 0) {
+        const result=this.partyStart();
+        if (!result.ok) return result;
+        this.ready.clear();
+        this.broadcastRoster();
+        return {ok:true,started:true};
+      }
+      return {ok:true,ready:this.ready.has(playerId),waiting:true};
+    }
+    if (this.gameId === "alias" && action === "alias-kick") {
+      if (playerId !== this.hostPlayerId) return {ok:false,message:"Выгонять игроков может только создатель комнаты."};
+      const target=String(payload.playerId||"");
+      if (!target || target===this.hostPlayerId || !this.players.has(target)) return {ok:false,message:"Выбери игрока, которого можно выгнать."};
+      const socket=this.players.get(target);
+      this.players.delete(target); this.playerProfiles.delete(target); this.ready.delete(target);
+      if (this.aliasTeams) delete this.aliasTeams[target];
+      if (this.partyState) {
+        const p=this.partyState;
+        delete p.players?.[target]; delete p.teams?.[target];
+        if (Array.isArray(p.order)) p.order=p.order.filter(id=>id!==target);
+        if (p.activePlayerId===target && p.phase==="playing") this.partyAliasNextWord();
+      }
+      try { socket?.close(4001,"Removed by room host"); } catch {}
+      this.broadcastRoster();
+      if (this.partyState) this.partySendState();
+      await this.updateDirectory();
+      return {ok:true};
+    }
     if (action === "mafia-role-config-get") {
       if (this.gameId !== "mafia") return {ok:false,message:"Настройки ролей доступны только в «Мафии»."};
       return {ok:true,config:this.mafiaRoleConfig,playerCount:this.players.size};
@@ -1495,6 +1528,9 @@ export class GameRoom {
 
     if (event === "party-start") {
       const minimum = this.gameId === "alias" ? 1 : (this.gameId === "codenames" || this.gameId === "mafia" || this.gameId === "bunker" ? 4 : (this.gameId === "spy" || this.gameId === "imaginarium" ? 3 : 2));
+      if (this.gameId === "alias" && this.ready.size !== this.players.size) {
+        reply({ok:false,message:"Начать игру можно только когда все игроки нажали «Готов»."}); return;
+      }
       if (playerId !== this.hostPlayerId || this.gamePhase !== "lobby" || this.players.size < minimum) {
         reply({ok:false,message:"Для запуска нужно минимум " + minimum + " игрока(ов)."}); return;
       }
