@@ -1742,6 +1742,9 @@ export default {
       return new Response("Bad request", { status: 400 });
     }
     const candidates = [pathname];
+    // Also try KV keys without the leading slash. Older KAZO uploads use both formats.
+    const addUnprefixed = list => list.map(key => key.startsWith("/") ? key.slice(1) : key).filter(Boolean);
+    candidates.unshift(...addUnprefixed(candidates));
     if (pathname.endsWith("/")) candidates.push(pathname + "index.html");
     else if (!pathname.split("/").pop().includes(".")) candidates.push(pathname + "/index.html", pathname + ".html");
     let asset = null;
