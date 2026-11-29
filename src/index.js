@@ -1845,11 +1845,11 @@ export default {
       page = page.replace('const words=window.ALIAS_DIFFICULTY_PACKS?.[difficulty]||[];if(words.length!==1500)throw new Error("Словарь не загрузился полностью.");','const words=(window.ALIAS_DIFFICULTY_PACKS?.[difficulty]||[]).slice(0,2500);if(words.length!==2500)throw new Error("Словарь не загрузился полностью.");');
       page = page.replace(
         'const playing=!!state&&state.phase==="playing",review=!!state&&state.phase==="review";',
-        'const playing=!!state&&state.phase==="playing",review=!!state&&state.phase==="review";if(!state||!["playing","review","finished"].includes(state.phase)){$("playBtn").classList.remove("hidden");$("playBtn").disabled=!host||roster.length<1;$("playBtn").textContent=host?"Начать игру":"Ожидаем запуска";return;}'
+        'const playing=!!state&&state.phase==="playing",review=!!state&&state.phase==="review";if(!state||state.phase==="finished"){const mine=roster.find(p=>p.id===window.onlineGame.getPlayerId());$("playBtn").classList.remove("hidden");$("playBtn").disabled=!mine?.team;$("playBtn").textContent=mine?.ready?"Готов ✓":"Готов";return;}'
       );
       page = page.replace(
-        'if(!state||state.phase==="finished"){const r=await act("alias-ready");if(r?.ok)status(r.started?"Все готовы. Начинается новая игра!":r.ready?"Ты готов. Ждём остальных игроков.":"Готовность отменена.");return;}',
-        'if(!state||!["playing","review","finished"].includes(state.phase)){const r=await window.onlineGame.startGame();if(!r?.ok)status(r?.message||"Не удалось начать игру.");else status("Игра началась.");return;}if(state.phase==="finished"){const r=await act("alias-ready");if(r?.ok)status(r.started?"Все готовы. Начинается новая игра!":r.ready?"Ты готов. Ждём остальных игроков.":"Готовность отменена.");return;}'
+        'if(!state||state.phase==="finished"){const r=await act("alias-ready");if(r?.ok)status(r.started?"Все готовы. Начинается новая игра!":r.ready?"Ты готов. Ждём готовности остальных.":"Готовность отменена.");return;}',
+        'if(!state||state.phase==="finished"){const r=await act("alias-ready");if(r?.ok)status(r.started?"Все готовы. Начинается новая игра!":r.ready?"Ты готов. Ждём готовности остальных.":"Готовность отменена.");return;}'
       );
       page = page.replace("const current=revealed&&state.phase===\"playing\"?'<div class=\"wordLine current\">'+esc(state.currentWord||\"\")+'</div>':\"\";", "const current=revealed&&state.phase===\"playing\"?'<div class=\"wordLine current\">'+esc(state.secretWord||state.currentWord||\"\")+'</div>':\"\";");
       page = page.replace('const r=await act("word-guessed");if(r?.ok){revealed=true;draw();}', 'const r=await act("alias-correct");if(r?.ok){revealed=true;draw();}');
