@@ -1873,7 +1873,7 @@ export default {
       return page;
     };
     if ((pathname === "/games/who-is-it" || pathname === "/games/who-is-it/" || pathname === "/games/who-is-it/index.html") && ext === "html") {
-      let page = await env.KAZO_STATIC.get("/games/who-is-it/index-restored-v5.html") || await new Response(asset.value).text();
+      let page = await env.KAZO_STATIC.get("/games/who-is-it/index-restored-v6.html") || await new Response(asset.value).text();
       // Keep the original game-specific room menu on "Кто это?"; only add button styling.
       page = page.replace("</body>", '<script src="/room-entry-buttons-v1.js?v=20261128-buttons"></script></body>');
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
