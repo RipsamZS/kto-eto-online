@@ -746,9 +746,8 @@ export class GameRoom {
     return {ok:true};
   }
 
-  async removePlayer(playerId, expectedSocket = null) {
+  async removePlayer(playerId) {
     if (!this.players.has(playerId)) return;
-    if (expectedSocket && this.players.get(playerId) !== expectedSocket) return;
 
     this.players.delete(playerId);
     this.playerProfiles.delete(playerId);
@@ -1097,8 +1096,7 @@ export class GameRoom {
 
     server.accept();
 
-    const requestedPlayerId = url.searchParams.get("player") || "";
-    const playerId = /^[0-9a-f-]{36}$/i.test(requestedPlayerId) ? requestedPlayerId : crypto.randomUUID();
+    const playerId = crypto.randomUUID();
 
     server.send(JSON.stringify({
       event: "connected",
@@ -1118,14 +1116,7 @@ export class GameRoom {
     });
 
     const remove = () => {
-      if (this.gameId === "alias") {
-        // Keep the seat/team during a page refresh; the same tab reconnects with this ID.
-        setTimeout(() => {
-          if (this.players.get(playerId) === server) this.removePlayer(playerId, server);
-        }, 45000);
-      } else {
-        this.removePlayer(playerId, server);
-      }
+      this.removePlayer(playerId);
     };
 
     server.addEventListener("close", remove);
@@ -1243,7 +1234,6 @@ export class GameRoom {
     }
 
     if (event === "join-room") {
-      const reconnectingAliasPlayer = this.gameId === "alias" && this.players.has(playerId);
       if (!this.createdAt) {
         reply({ ok: false, message: "Комната не найдена." });
         return;
@@ -1260,7 +1250,7 @@ export class GameRoom {
         return;
       }
 
-      if (!reconnectingAliasPlayer && this.players.size >= this.maxPlayers) {
+      if (this.players.size >= this.maxPlayers) {
         reply({
           ok: false,
           message: "В комнате уже достигнут лимит игроков."
@@ -1276,29 +1266,25 @@ export class GameRoom {
         return;
       }
 
-      const previousSocket = reconnectingAliasPlayer ? this.players.get(playerId) : null;
       this.players.set(playerId, socket);
       if (this.gameId === "alias" && !this.hostPlayerId) this.hostPlayerId = playerId;
       const profile = data.profile || {};
-      const previousProfile = reconnectingAliasPlayer ? this.playerProfiles.get(playerId) : null;
-      const playerProfile = previousProfile || {
+      this.playerProfiles.set(playerId, {
         nickname: String(profile.nickname || "Игрок").trim().slice(0, 20) || "Игрок",
         avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
         seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
-      };
-      this.playerProfiles.set(playerId, playerProfile);
-      // Reconnecting Alias players keep their original team, turn position and current word.
+      });
+      // Подхватываем вошедшего игрока в текущую партию «Элиас», не сбивая текущий ход.
       if (this.gameId === "alias" && this.partyState && this.partyState.phase !== "finished") {
         const s = this.partyState;
-        s.players[playerId] = playerProfile;
-        if (!s.order.includes(playerId)) {
-          s.order.push(playerId);
-          const counts = Object.values(s.teams || {}).reduce((acc, team) => { acc[team] = (acc[team] || 0) + 1; return acc; }, {});
-          const team = ["A","B"].sort((a,b) => (counts[a] || 0) - (counts[b] || 0))[0];
-          s.teams[playerId] = team;
-          this.aliasTeams = this.aliasTeams || {};
-          this.aliasTeams[playerId] = team;
-        }
+        s.players[playerId] = this.playerProfiles.get(playerId);
+        s.order.push(playerId);
+        const counts = Object.values(s.teams || {}).reduce((acc, team) => { acc[team] = (acc[team] || 0) + 1; return acc; }, {});
+        const team = ["A","B"].sort((a,b) => (counts[a] || 0) - (counts[b] || 0))[0];
+        s.teams[playerId] = team;
+        this.aliasTeams = this.aliasTeams || {};
+        this.aliasTeams[playerId] = team;
+        this.partySendState();
       }
       reply({
         ok: true,
@@ -1320,7 +1306,6 @@ export class GameRoom {
       }, socket);
       this.broadcastRoster();
       if (this.gameId === "alias" && !this.aliasTeams) this.aliasTeams = {};
-      if (this.gameId === "alias" && this.partyState) this.partySendState();
       if (this.gameId === "who-am-i") this.send(socket, "who-am-i-chat-history", {messages:this.chatMessages.slice(-100)});
 
       await this.updateDirectory();
