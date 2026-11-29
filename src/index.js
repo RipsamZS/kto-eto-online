@@ -756,14 +756,28 @@ export class GameRoom {
     }
 
     const wordRoundWasActive = this.gameId === "who-am-i" && this.gamePhase !== "lobby";
-    this.ready.clear();
+    const aliasParty = this.gameId === "alias" ? this.partyState : null;
+    if (this.gameId !== "alias") this.ready.clear();
     this.secretCharacters.clear();
     this.wordAssignments.clear();
     this.wordSubmitted.clear();
     this.wordWriterOrder = [];
     this.wordRecipients.clear();
-    this.gamePhase = "lobby";
-    this.partyState = null;
+    if (this.gameId !== "alias") {
+      this.gamePhase = "lobby";
+      this.partyState = null;
+    } else if (aliasParty) {
+      delete aliasParty.players?.[playerId];
+      delete aliasParty.teams?.[playerId];
+      aliasParty.order = (aliasParty.order || []).filter(id => id !== playerId);
+      if (!aliasParty.order.length) this.partyState = null;
+      else {
+        if (aliasParty.activePlayerId === playerId && aliasParty.phase === "playing") {
+          aliasParty.activePlayerId = aliasParty.order[aliasParty.turnIndex % aliasParty.order.length];
+        }
+        this.partySendState();
+      }
+    }
 
     this.currentTurn = null;
     this.pending = null;
@@ -797,12 +811,16 @@ export class GameRoom {
       this.hostPlayerId = null;
     } else {
       if (this.hostPlayerId && !this.players.has(this.hostPlayerId)) {
-        this.hostPlayerId = [...this.players.keys()].find(id => !this.playerProfiles.get(id)?.testBot) || null;
-        for (const [id, socket] of this.players) {
-          this.send(socket, "room-host-changed", {
-            hostPlayerId: this.hostPlayerId,
-            isHost: id === this.hostPlayerId
-          });
+        if (this.gameId === "alias") {
+          this.hostPlayerId = null;
+        } else {
+          this.hostPlayerId = [...this.players.keys()].find(id => !this.playerProfiles.get(id)?.testBot) || null;
+          for (const [id, socket] of this.players) {
+            this.send(socket, "room-host-changed", {
+              hostPlayerId: this.hostPlayerId,
+              isHost: id === this.hostPlayerId
+            });
+          }
         }
       }
       await this.updateDirectory();
