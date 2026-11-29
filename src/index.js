@@ -782,7 +782,14 @@ export class GameRoom {
       });
     }
 
-    if (this.players.size === 0) {
+    if (this.players.size === 0 && this.gameId === "alias") {
+      // Keep an empty Alias room briefly available for a page refresh/reconnect.
+      await this.updateDirectory();
+      this.hostPlayerId = null;
+      this.ready.clear();
+      this.partyState = null;
+      this.gamePhase = "lobby";
+    } else if (this.players.size === 0) {
       await this.updateDirectory();
       this.pack = null;
       this.roomId = null;
@@ -1242,6 +1249,7 @@ export class GameRoom {
       }
 
       this.players.set(playerId, socket);
+      if (this.gameId === "alias" && !this.hostPlayerId) this.hostPlayerId = playerId;
       const profile = data.profile || {};
       this.playerProfiles.set(playerId, {
         nickname: String(profile.nickname || "Игрок").trim().slice(0, 20) || "Игрок",
