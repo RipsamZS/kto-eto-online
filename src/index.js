@@ -1096,7 +1096,13 @@ export class GameRoom {
 
     server.accept();
 
-    const playerId = crypto.randomUUID();
+    // Один IP в пределах одной комнаты получает постоянный ID:
+    // при обновлении страницы игрок переподключается к прежнему месту.
+    // Сам IP не сохраняется и не отправляется клиенту.
+    const clientIp = request.headers.get("CF-Connecting-IP") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+    const identitySource = clientIp ? this.gameId + ":" + this.roomId + ":" + clientIp : crypto.randomUUID();
+    const identityHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identitySource));
+    const playerId = "ip_" + Array.from(new Uint8Array(identityHash)).slice(0, 16).map(b=>b.toString(16).padStart(2,"0")).join("");
 
     server.send(JSON.stringify({
       event: "connected",
@@ -1116,7 +1122,8 @@ export class GameRoom {
     });
 
     const remove = () => {
-      this.removePlayer(playerId);
+      // Закрывшийся старый сокет не должен удалить нового сокета с тем же IP-ID.
+      if (this.players.get(playerId) === server) this.removePlayer(playerId);
     };
 
     server.addEventListener("close", remove);
@@ -1250,7 +1257,7 @@ export class GameRoom {
         return;
       }
 
-      if (this.players.size >= this.maxPlayers) {
+      if (!this.players.has(playerId) && this.players.size >= this.maxPlayers) {
         reply({
           ok: false,
           message: "В комнате уже достигнут лимит игроков."
@@ -1268,12 +1275,15 @@ export class GameRoom {
 
       this.players.set(playerId, socket);
       if (this.gameId === "alias" && !this.hostPlayerId) this.hostPlayerId = playerId;
-      const profile = data.profile || {};
-      this.playerProfiles.set(playerId, {
-        nickname: String(profile.nickname || "Игрок").trim().slice(0, 20) || "Игрок",
-        avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
-        seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
-      });
+      // При повторном подключении с того же IP сохраняем профиль, команду и место.
+      if (!this.playerProfiles.has(playerId)) {
+        const profile = data.profile || {};
+        this.playerProfiles.set(playerId, {
+          nickname: String(profile.nickname || "Игрок").trim().slice(0, 20) || "Игрок",
+          avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
+          seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
+        });
+      }
       // Подхватываем вошедшего игрока в текущую партию «Элиас», не сбивая текущий ход.
       if (this.gameId === "alias" && this.partyState && this.partyState.phase !== "finished") {
         const s = this.partyState;
