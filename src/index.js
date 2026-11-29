@@ -783,7 +783,7 @@ export class GameRoom {
     this.pending = null;
     this.ended = false;
 
-    await this.clearTurnTimer();
+    if (this.gameId !== "alias" || !this.partyState) await this.clearTurnTimer();
 
     this.broadcast("player-left", {
       playersCount: this.players.size,
