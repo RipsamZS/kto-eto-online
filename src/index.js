@@ -337,7 +337,9 @@ export class GameRoom {
     if (this.gameId === "alias") {
       if (ids.length < 1) return {ok:false,message:"В комнате нет игроков."};
       const words = this.aliasWords?.length ? [...this.aliasWords] : ["Астроном","Велосипед","Крокодил","Библиотека","Парашют","Мороженое","Телескоп","Самолёт","Подводная лодка","Фонарик","Муравей","Чемодан","Клавиатура","Вулкан","Скейтборд","Пингвин","Аквариум","Робот","Космонавт","Пианино","Маяк","Черепаха","Компас","Карусель","Снеговик","Микроскоп","Гитара","Попкорн","Пылесос","Динозавр"];
-      const teamKeys=["A","B","C","D"].slice(0,Math.max(2,Math.min(4,this.aliasTeamCount||2)));\n      const teamCounts=Object.fromEntries(teamKeys.map(team=>[team,0]));\n      const teams=Object.fromEntries(ids.map(id=>{const assigned=this.aliasTeams?.[id];const team=teamKeys.includes(assigned)?assigned:[...teamKeys].sort((a,b)=>teamCounts[a]-teamCounts[b])[0];teamCounts[team]++;return [id,team];}));
+      const teamKeys=["A","B","C","D"].slice(0,Math.max(2,Math.min(4,this.aliasTeamCount||2)));
+      const teamCounts=Object.fromEntries(teamKeys.map(team=>[team,0]));
+      const teams=Object.fromEntries(ids.map(id=>{const assigned=this.aliasTeams?.[id];const team=teamKeys.includes(assigned)?assigned:[...teamKeys].sort((a,b)=>teamCounts[a]-teamCounts[b])[0];teamCounts[team]++;return [id,team];}));
       // В одиночном режиме игрок автоматически играет за команду A.
       this.partyState={phase:"playing",players:profiles,teams,scores:Object.fromEntries(teamKeys.map(team=>[team,0])),round:1,turnIndex:0,order:ids,currentWord:null,words:this.partyShuffle(words),wordIndex:0,turnWords:[],seconds:Math.max(15,Math.min(180,this.timerSeconds||60)),deadline:null};
       this.partyAliasNextWord();
