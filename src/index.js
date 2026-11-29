@@ -33,6 +33,7 @@ export class GameRoom {
     this.hostPlayerId = null;
     this.createdAt = null;
     this.timerSeconds = 0;
+    this.aliasTeamCount = 2;
     this.turnDeadline = null;
 
     this.isDirectory =
@@ -336,7 +337,7 @@ export class GameRoom {
     if (this.gameId === "alias") {
       if (ids.length < 1) return {ok:false,message:"В комнате нет игроков."};
       const words = this.aliasWords?.length ? [...this.aliasWords] : ["Астроном","Велосипед","Крокодил","Библиотека","Парашют","Мороженое","Телескоп","Самолёт","Подводная лодка","Фонарик","Муравей","Чемодан","Клавиатура","Вулкан","Скейтборд","Пингвин","Аквариум","Робот","Космонавт","Пианино","Маяк","Черепаха","Компас","Карусель","Снеговик","Микроскоп","Гитара","Попкорн","Пылесос","Динозавр"];
-      const teams = Object.fromEntries(ids.map((id,i)=>[id,this.aliasTeams?.[id] || (i%2===0?"A":"B")]));
+      const teamKeys=["A","B","C","D"].slice(0,Math.max(2,Math.min(4,this.aliasTeamCount||2)));\n      const teamCounts=Object.fromEntries(teamKeys.map(team=>[team,0]));\n      const teams=Object.fromEntries(ids.map(id=>{const assigned=this.aliasTeams?.[id];const team=teamKeys.includes(assigned)?assigned:[...teamKeys].sort((a,b)=>teamCounts[a]-teamCounts[b])[0];teamCounts[team]++;return [id,team];}));
       // В одиночном режиме игрок автоматически играет за команду A.
       this.partyState={phase:"playing",players:profiles,teams,scores:{A:0,B:0},round:1,turnIndex:0,order:ids,currentWord:null,words:this.partyShuffle(words),wordIndex:0,turnWords:[],seconds:Math.max(15,Math.min(180,this.timerSeconds||60)),deadline:null};
       this.partyAliasNextWord();
@@ -510,9 +511,10 @@ export class GameRoom {
         if (this.gameId === "alias") {
           this.aliasTeams = this.aliasTeams || {};
           const currentIds=[...this.players.keys()].filter(x=>x!==id);
-          const countA=currentIds.filter((x,index)=>(this.aliasTeams[x] || (index%2===0?"A":"B"))==="A").length;
-          const countB=currentIds.filter((x,index)=>(this.aliasTeams[x] || (index%2===0?"A":"B"))==="B").length;
-          this.aliasTeams[id]=countA<=countB?"A":"B";
+          const teamKeys=["A","B","C","D"].slice(0,Math.max(2,Math.min(4,this.aliasTeamCount||2)));
+          const counts=Object.fromEntries(teamKeys.map(team=>[team,0]));
+          currentIds.forEach((x,index)=>{const team=this.aliasTeams[x]||teamKeys[index%teamKeys.length];if(counts[team]!==undefined)counts[team]++;});
+          this.aliasTeams[id]=[...teamKeys].sort((a,b)=>counts[a]-counts[b])[0];
         }
         if (this.gameId === "who-is-it" && this.pack?.characters?.length) {
           const choices=this.pack.characters;
@@ -1212,6 +1214,7 @@ export class GameRoom {
       this.access = access;
       this.maxPlayers = requestedMaxPlayers;
       this.timerSeconds = timerSeconds;
+      this.aliasTeamCount = this.gameId === "alias" ? Math.max(2, Math.min(4, Number(settings.aliasTeamCount) || 2)) : 2;
       this.roomId = requestedCode;
       this.createdAt = Date.now();
       this.hostPlayerId = playerId;
@@ -1232,6 +1235,7 @@ export class GameRoom {
           access: this.access,
           maxPlayers: this.maxPlayers,
           timerSeconds: this.timerSeconds,
+          aliasTeamCount: this.aliasTeamCount,
           cardCount: this.pack?.characters?.length || 0
         }
       });
@@ -1289,8 +1293,9 @@ export class GameRoom {
         const s = this.partyState;
         s.players[playerId] = this.playerProfiles.get(playerId);
         s.order.push(playerId);
+        const teamKeys=["A","B","C","D"].slice(0,Math.max(2,Math.min(4,this.aliasTeamCount||2)));
         const counts = Object.values(s.teams || {}).reduce((acc, team) => { acc[team] = (acc[team] || 0) + 1; return acc; }, {});
-        const team = ["A","B"].sort((a,b) => (counts[a] || 0) - (counts[b] || 0))[0];
+        const team = [...teamKeys].sort((a,b) => (counts[a] || 0) - (counts[b] || 0))[0];
         s.teams[playerId] = team;
         this.aliasTeams = this.aliasTeams || {};
         this.aliasTeams[playerId] = team;
@@ -1305,6 +1310,7 @@ export class GameRoom {
           access: this.access,
           maxPlayers: this.maxPlayers,
           timerSeconds: this.timerSeconds,
+          aliasTeamCount: this.aliasTeamCount,
           cardCount: this.pack?.characters?.length || 0
         }
       });
@@ -1382,8 +1388,9 @@ export class GameRoom {
       const nextAccess = next.access === "public" ? "public" : "private";
       const nextMax = this.gameId === "who-is-it" ? 2 : Number(next.maxPlayers || this.maxPlayers);
       const nextTimer = Number(next.timerSeconds ?? this.timerSeconds);
+      const nextAliasTeamCount = this.gameId === "alias" ? Number(next.aliasTeamCount ?? this.aliasTeamCount ?? 2) : 2;
       const allowedMaxPlayers = this.gameId === "mafia" ? [2,3,4,5,6,7,8,9,10,11,12] : [2,3,4,5,6];
-      if (!nextName || !allowedMaxPlayers.includes(nextMax) || ![0,15,30,45,60,90,120].includes(nextTimer) || this.players.size > nextMax) {
+      if (!nextName || !allowedMaxPlayers.includes(nextMax) || ![0,15,30,45,60,90,120].includes(nextTimer) || (this.gameId === "alias" && ![2,3,4].includes(nextAliasTeamCount)) || this.players.size > nextMax) {
         reply({ ok: false, message: "Некорректные настройки комнаты." });
         return;
       }
@@ -1391,11 +1398,12 @@ export class GameRoom {
       this.access = nextAccess;
       this.maxPlayers = nextMax;
       this.timerSeconds = nextTimer;
+      if (this.gameId === "alias") this.aliasTeamCount = nextAliasTeamCount;
       for (const profile of this.playerProfiles.values()) {
         if (Number.isInteger(profile.seatIndex) && profile.seatIndex >= nextMax) profile.seatIndex = null;
       }
       await this.updateDirectory();
-      const settings = { roomName:this.roomName, roomCode:this.roomId, access:this.access, maxPlayers:this.maxPlayers, timerSeconds:this.timerSeconds };
+      const settings = { roomName:this.roomName, roomCode:this.roomId, access:this.access, maxPlayers:this.maxPlayers, timerSeconds:this.timerSeconds, aliasTeamCount:this.aliasTeamCount };
       this.broadcast("room-settings-updated", settings);
       this.broadcastRoster();
       reply({ ok:true, settings });
