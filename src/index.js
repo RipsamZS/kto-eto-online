@@ -446,7 +446,7 @@ export class GameRoom {
       if (!this.players.has(playerId)) return {ok:false,message:"Сначала войди в комнату."};
       if (this.ready.has(playerId)) this.ready.delete(playerId); else this.ready.add(playerId);
       this.broadcastRoster();
-      if (playerId === this.hostPlayerId && this.ready.size === this.players.size && this.players.size > 0) {
+      if (this.ready.size === this.players.size && this.players.size > 0) {
         const result=this.partyStart();
         if (!result.ok) return result;
         this.ready.clear();
