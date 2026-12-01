@@ -1,0 +1,77 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap");
+body[data-game="battleship"]{margin:0;padding:0;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#123b50 0,transparent 38%),radial-gradient(ellipse at 90% 80%,#123b43 0,transparent 34%),linear-gradient(145deg,#06121e,#0b1c2b 62%,#071522);color:#eaf4fb;font-family:"DM Sans",sans-serif}
+body[data-game="battleship"] .page{max-width:1400px;margin:auto;padding:18px 22px 56px}
+body[data-game="battleship"] .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+body[data-game="battleship"] .top a{padding:10px 14px;border:1px solid #2a4a60;border-radius:12px;background:#102638;color:#c5e5ee;text-decoration:none;font-weight:700}
+body[data-game="battleship"] .brand{color:#8ed6dd;font:700 19px "Space Grotesk";letter-spacing:.14em}
+body[data-game="battleship"] #partyApp{max-width:1180px;margin:auto}
+body[data-game="battleship"] .panel{background:linear-gradient(155deg,#102638ed,#0a1a28f5);border:1px solid #29485d;border-radius:24px;padding:clamp(17px,3vw,32px);box-shadow:0 24px 80px #0006}
+body[data-game="battleship"] .entry{max-width:680px;margin:7vh auto 0}
+body[data-game="battleship"] .kicker{font-size:10px;font-weight:900;letter-spacing:.17em;color:#78c6ce;margin-bottom:12px}
+body[data-game="battleship"] h1{font:700 clamp(28px,4vw,40px)/1.08 "Space Grotesk";color:#f0f8fc;margin:0 0 10px}
+body[data-game="battleship"] h3{font-size:11px;letter-spacing:.12em;color:#8bd1d7;margin:0 0 13px}
+body[data-game="battleship"] .muted{color:#9db5c6;line-height:1.55;margin:0 0 18px}
+body[data-game="battleship"] .entry-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:25px 0}
+body[data-game="battleship"] .entry-actions button{min-height:130px;text-align:left;padding:19px;border:1px solid #31566b;border-radius:16px;background:#122d41;color:#e8f5fb;cursor:pointer}
+body[data-game="battleship"] .entry-actions b,body[data-game="battleship"] .entry-actions small{display:block}
+body[data-game="battleship"] .entry-actions small{margin-top:9px;color:#9eb8c9;line-height:1.4}
+body[data-game="battleship"] label{display:grid;gap:8px;margin:17px 0;color:#9fc4d1;font-size:12px;font-weight:800}
+body[data-game="battleship"] input{box-sizing:border-box;width:100%;min-height:46px;padding:11px 13px;border:1px solid #31546b;border-radius:11px;background:#081b2a;color:#eaf4fb;font:600 15px "DM Sans"}
+body[data-game="battleship"] button{font-family:"DM Sans",sans-serif}
+body[data-game="battleship"] .primary,body[data-game="battleship"] .quiet{min-height:42px;padding:10px 14px;border-radius:11px;font-size:13px;font-weight:800;cursor:pointer}
+body[data-game="battleship"] .primary{border:1px solid #5cc4c9;background:linear-gradient(135deg,#247d88,#1b6678);color:#f3ffff}
+body[data-game="battleship"] .primary:disabled{opacity:.42;cursor:not-allowed}
+body[data-game="battleship"] .quiet{border:1px solid #34566b;background:#10283a;color:#c6dce8}
+body[data-game="battleship"] .wide{width:100%;margin-top:10px}
+body[data-game="battleship"] .notice{min-height:18px;margin:12px 0 0;color:#f0ce84;font-size:13px;line-height:1.4}
+body[data-game="battleship"] .lobby-head{display:flex;justify-content:space-between;gap:15px}
+body[data-game="battleship"] .codebox{display:flex;align-items:center;gap:14px;padding:16px;margin:20px 0;background:#091d2c;border:1px solid #2e596d;border-radius:15px}
+body[data-game="battleship"] .codebox span{font-size:10px;font-weight:900;letter-spacing:.13em;color:#83cbd2}
+body[data-game="battleship"] .codebox strong{font:700 28px "Space Grotesk";letter-spacing:.13em}
+body[data-game="battleship"] .codebox button{margin-left:auto;padding:9px 12px;border:1px solid #365a70;border-radius:9px;background:#163449;color:#d9edf5;font-weight:700}
+body[data-game="battleship"] .player{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff12}
+body[data-game="battleship"] .player span{font-size:21px}
+body[data-game="battleship"] .player small{margin-left:auto;color:#8daabc}
+body[data-game="battleship"] .center{text-align:center}
+body[data-game="battleship"] .turn{display:inline-block;padding:8px 12px;border-radius:30px;background:#132d40;border:1px solid #3b586a;color:#a8c0cf;font-size:10px;font-weight:900;letter-spacing:.12em;margin:8px 0 16px}
+body[data-game="battleship"] .turn.active{border-color:#58b7a6;background:#123b3b;color:#a9f0d7}
+body[data-game="battleship"] .setup-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,.8fr);gap:17px;align-items:start}
+body[data-game="battleship"] .battle-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:18px}
+body[data-game="battleship"] .board-card,body[data-game="battleship"] .tools{min-width:0;padding:15px;background:#0b1d2b;border:1px solid #29485d;border-radius:17px}
+body[data-game="battleship"] .coords{display:grid;grid-template-columns:22px repeat(10,minmax(0,1fr));gap:4px;margin-bottom:5px}
+body[data-game="battleship"] .coords b,body[data-game="battleship"] .rownums b{display:grid;place-items:center;color:#8eaabc;font-size:10px}
+body[data-game="battleship"] .board-wrap{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px}
+body[data-game="battleship"] .rownums{display:grid;grid-template-rows:repeat(10,minmax(0,1fr));gap:4px}
+body[data-game="battleship"] .board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;min-width:0}
+body[data-game="battleship"] .cell{aspect-ratio:1;min-width:0;padding:0;display:grid;place-items:center;border:1px solid #31536a;border-radius:5px;background:linear-gradient(145deg,#183c54,#102b40);color:#d8edf8;font-size:clamp(10px,1.6vw,16px);font-weight:800;cursor:pointer}
+body[data-game="battleship"] button.cell:hover:not(:disabled){background:#23536a;border-color:#70d0d5}
+body[data-game="battleship"] .cell:disabled{cursor:default}
+body[data-game="battleship"] .cell.ship{background:linear-gradient(145deg,#287d80,#18565e);border-color:#65d4cc}
+body[data-game="battleship"] .cell.selected{outline:2px solid #f4d36d;outline-offset:1px}
+body[data-game="battleship"] .cell.target{border-style:dashed;border-color:#6abcc3}
+body[data-game="battleship"] .cell.hit{background:linear-gradient(145deg,#bd5960,#74323e);border-color:#f18c91;color:white}
+body[data-game="battleship"] .cell.miss{background:#1b2b39;border-color:#526b7d;color:#a9bfce}
+body[data-game="battleship"] .cell.sunk{outline:2px solid #f4d36d;outline-offset:-2px}
+body[data-game="battleship"] .board-foot,body[data-game="battleship"] .tip{color:#91acbd;font-size:10px;line-height:1.5}
+body[data-game="battleship"] .ship-row{display:flex;justify-content:space-between;padding:9px;border:1px solid #233e51;border-radius:9px;background:#102638;margin:6px 0}
+body[data-game="battleship"] .ship-row b{font-size:12px}
+body[data-game="battleship"] .ship-row small{color:#7895a8}
+body[data-game="battleship"] .ship-row.done{border-color:#326c69;background:#102e32}
+body[data-game="battleship"] .ship-row.active{outline:1px solid #e8c66c}
+body[data-game="battleship"] .callout{display:flex;justify-content:space-between;gap:12px;padding:14px;margin:12px 0;border:1px solid #3d6478;border-radius:13px;background:#102c40}
+body[data-game="battleship"] .callout b{font-size:12px;color:#dff7f5}
+body[data-game="battleship"] .callout span{font-size:13px;color:#b1cbd7;text-align:right}
+body[data-game="battleship"] .callout.hit{border-color:#9c535d;background:#38232e}
+body[data-game="battleship"] .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+body[data-game="battleship"] .stats div{display:grid;gap:5px;padding:14px;border:1px solid #29485d;border-radius:13px;background:#102638}
+body[data-game="battleship"] .stats small{font-size:10px;color:#8caabd;font-weight:900;letter-spacing:.12em}
+body[data-game="battleship"] .stats b{font:700 25px "Space Grotesk"}
+body[data-game="battleship"] .history{padding:15px;border:1px solid #29485d;border-radius:15px;background:#0c1d2c}
+body[data-game="battleship"] .history>div{display:grid;grid-template-columns:9px 1fr 40px auto;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #ffffff0d;font-size:12px}
+body[data-game="battleship"] .history i{width:8px;height:8px;border-radius:50%;background:#829bad}
+body[data-game="battleship"] .history i.hit{background:#ef8b91}
+body[data-game="battleship"] .history em{font-style:normal;color:#9db7c7;font-size:11px}
+body[data-game="battleship"] .result{margin-top:17px;padding:20px;text-align:center;border:1px solid #3d7580;background:#123b46;border-radius:15px}
+body[data-game="battleship"] .result h2{color:#e6fbfb;font:700 30px "Space Grotesk"}
+@media(max-width:850px){body[data-game="battleship"] .setup-grid{grid-template-columns:1fr}}
+@media(max-width:650px){body[data-game="battleship"] .page{padding:12px 9px 30px}body[data-game="battleship"] .panel{padding:15px;border-radius:17px}body[data-game="battleship"] .entry-actions,body[data-game="battleship"] .battle-grid{grid-template-columns:1fr}body[data-game="battleship"] .lobby-head{flex-direction:column}body[data-game="battleship"] .board-card,body[data-game="battleship"] .tools{padding:9px}body[data-game="battleship"] .coords{grid-template-columns:17px repeat(10,minmax(0,1fr));gap:3px}body[data-game="battleship"] .board-wrap{grid-template-columns:17px minmax(0,1fr);gap:3px}body[data-game="battleship"] .board,body[data-game="battleship"] .rownums{gap:3px}body[data-game="battleship"] .coords b,body[data-game="battleship"] .rownums b{font-size:8px}body[data-game="battleship"] .callout{flex-direction:column}body[data-game="battleship"] .callout span{text-align:left}body[data-game="battleship"] .codebox{flex-wrap:wrap}body[data-game="battleship"] .codebox button{margin-left:0}body[data-game="battleship"] .history>div{grid-template-columns:8px 1fr 35px}body[data-game="battleship"] .history em{grid-column:2/4}}
