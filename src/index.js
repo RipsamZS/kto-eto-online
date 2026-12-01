@@ -17,9 +17,8 @@ export class GameRoom {
     this.gamePhase = "lobby";
     this.partyState = null;
     this.mafiaRoleConfig = null;
-    this.ctx.blockConcurrencyWhile(async () => {
-      this.mafiaRoleConfig = await this.ctx.storage.get("mafiaRoleConfig") || null;
-    });
+    this.battleshipLobbySnapshot = null;
+    this.battleshipLobbyDeadline = null;
 
     this.currentTurn = null;
     this.pending = null;
@@ -35,6 +34,26 @@ export class GameRoom {
     this.timerSeconds = 0;
     this.aliasTeamCount = 2;
     this.turnDeadline = null;
+
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.mafiaRoleConfig = await this.ctx.storage.get("mafiaRoleConfig") || null;
+      const snapshot = await this.ctx.storage.get("battleshipLobbySnapshot");
+      if (snapshot && snapshot.roomId && (!snapshot.deadline || Number(snapshot.deadline) > Date.now())) {
+        this.battleshipLobbySnapshot = snapshot;
+        this.battleshipLobbyDeadline = Number(snapshot.deadline) || null;
+        this.roomId = snapshot.roomId;
+        this.gameId = "battleship";
+        this.roomName = snapshot.roomName || "Морской бой";
+        this.access = snapshot.access === "public" ? "public" : "private";
+        this.maxPlayers = Number(snapshot.maxPlayers) || 2;
+        this.hostPlayerId = snapshot.hostPlayerId || null;
+        this.createdAt = Number(snapshot.createdAt) || Date.now();
+        this.timerSeconds = Number(snapshot.timerSeconds) || 0;
+        this.playerProfiles = new Map(Array.isArray(snapshot.playerProfiles) ? snapshot.playerProfiles : []);
+      } else if (snapshot) {
+        await this.ctx.storage.delete("battleshipLobbySnapshot");
+      }
+    });
 
     this.isDirectory =
       ctx.id.toString() ===
@@ -81,6 +100,23 @@ export class GameRoom {
     } catch {
       return null;
     }
+  }
+
+  async persistBattleshipLobby() {
+    if (this.gameId !== "battleship" || this.partyState || !this.roomId || !this.createdAt) return;
+    const snapshot = {
+      roomId: this.roomId,
+      roomName: this.roomName,
+      access: this.access,
+      maxPlayers: this.maxPlayers,
+      hostPlayerId: this.hostPlayerId,
+      createdAt: this.createdAt,
+      timerSeconds: this.timerSeconds,
+      deadline: this.battleshipLobbyDeadline,
+      playerProfiles: [...this.playerProfiles.entries()]
+    };
+    this.battleshipLobbySnapshot = snapshot;
+    await this.ctx.storage.put("battleshipLobbySnapshot", snapshot);
   }
 
   async updateDirectory() {
@@ -162,6 +198,27 @@ export class GameRoom {
   }
 
   async alarm() {
+    if (this.gameId === "battleship" && !this.partyState && this.battleshipLobbyDeadline) {
+      const deadline = Number(this.battleshipLobbyDeadline);
+      if (Date.now() < deadline) {
+        await this.ctx.storage.setAlarm(deadline);
+        return;
+      }
+      this.battleshipLobbyDeadline = null;
+      this.battleshipLobbySnapshot = null;
+      await this.ctx.storage.delete("battleshipLobbySnapshot");
+      if (this.players.size === 0) {
+        this.roomId = null;
+        this.createdAt = null;
+        this.hostPlayerId = null;
+        this.playerProfiles.clear();
+        this.roomName = "Комната";
+        this.access = "private";
+        this.maxPlayers = 2;
+        this.timerSeconds = 0;
+      }
+      return;
+    }
     if (this.gameId === "battleship" && this.partyState?.disconnectedPlayerIds?.length) {
       const deadline = Number(this.partyState.disconnectDeadline) || Date.now() + 5 * 60 * 1000;
       if (Date.now() < deadline) {
@@ -425,6 +482,10 @@ export class GameRoom {
         incomingByPlayer:{[ids[0]]:[],[ids[1]]:[]},
         winner:null, lastShot:null, shotHistory:[], sunkByPlayer:{[ids[0]]:[],[ids[1]]:[]}
       };
+      this.battleshipLobbyDeadline = null;
+      this.battleshipLobbySnapshot = null;
+      this.ctx.storage.delete("battleshipLobbySnapshot").catch(() => {});
+      this.ctx.storage.deleteAlarm().catch(() => {});
     } else return {ok:false,message:"Эта игра пока не поддерживает общий запуск."};
     this.gamePhase="playing"; this.ended=false;
     this.partySendState();
@@ -802,6 +863,19 @@ export class GameRoom {
       this.partyState.disconnectedPlayerIds = [...disconnected];
       this.partyState.disconnectDeadline = Date.now() + 5 * 60 * 1000;
       await this.ctx.storage.setAlarm(this.partyState.disconnectDeadline).catch(() => {});
+      this.broadcast("player-left", {playersCount:this.players.size,maxPlayers:this.maxPlayers});
+      this.broadcastRoster();
+      await this.updateDirectory();
+      return;
+    }
+    if (this.gameId === "battleship" && !this.partyState && !this.ended) {
+      if (this.players.size === 0) {
+        this.battleshipLobbyDeadline = Date.now() + 5 * 60 * 1000;
+        await this.persistBattleshipLobby();
+        await this.ctx.storage.setAlarm(this.battleshipLobbyDeadline).catch(() => {});
+      } else {
+        await this.persistBattleshipLobby();
+      }
       this.broadcast("player-left", {playersCount:this.players.size,maxPlayers:this.maxPlayers});
       this.broadcastRoster();
       await this.updateDirectory();
@@ -1207,6 +1281,11 @@ export class GameRoom {
       this.reply(socket, requestId, result);
     };
 
+    if (this.gameId === "battleship" && event === "ping") {
+      this.send(socket, "pong", { at: Date.now() });
+      return;
+    }
+
     if (event === "create-room" || event === "create-lobby") {
       const isGameWithPack = event === "create-room";
       const pack = data.pack;
@@ -1286,6 +1365,13 @@ export class GameRoom {
         seatIndex: this.gameId === "mafia" ? 0 : null
       });
 
+      if (this.gameId === "battleship") {
+        this.battleshipLobbyDeadline = null;
+        await this.ctx.storage.delete("battleshipLobbySnapshot");
+        await this.ctx.storage.deleteAlarm();
+        await this.persistBattleshipLobby();
+      }
+
       await this.updateDirectory();
 
       reply({
@@ -1349,6 +1435,12 @@ export class GameRoom {
           avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
           seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
         });
+      }
+      if (this.gameId === "battleship" && !this.partyState) {
+        this.battleshipLobbyDeadline = null;
+        await this.ctx.storage.delete("battleshipLobbySnapshot");
+        await this.ctx.storage.deleteAlarm();
+        await this.persistBattleshipLobby();
       }
       if (reconnectingBattleship) {
         this.partyState.disconnectedPlayerIds = (this.partyState.disconnectedPlayerIds || []).filter(id => id !== playerId);
