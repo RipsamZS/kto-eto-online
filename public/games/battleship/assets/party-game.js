@@ -274,14 +274,27 @@ function duelGame(a){
 
 const BATTLESHIP_SHIPS=[4,3,3,2,2,2,1,1,1,1];
 function battleshipDraftState(){const room=window.onlineGame?.getRoomCode?.()||"";if(!window.battleshipDraft||window.battleshipDraftRoom!==room){window.battleshipDraft={cells:[],shipIndex:0,vertical:false};window.battleshipDraftRoom=room;}return window.battleshipDraft;}
-function battleshipPlaceDraft(index){
- const d=battleshipDraftState(),length=BATTLESHIP_SHIPS[d.shipIndex];
- if(length==null)return false;
+function battleshipPlacementPoints(index,length,vertical){
  const row=Math.floor(index/10),col=index%10,points=[];
- for(let n=0;n<length;n++){const r=row+(d.vertical?n:0),c=col+(d.vertical?0:n);if(r>9||c>9)return false;points.push(r*10+c);}
- const occupied=new Set(d.cells);
- for(const point of points){if(occupied.has(point))return false;const r=Math.floor(point/10),c=point%10;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<10&&cc>=0&&cc<10&&occupied.has(rr*10+cc))return false;}}
+ for(let n=0;n<length;n++){const r=row+(vertical?n:0),c=col+(vertical?0:n);if(r>9||c>9)return null;points.push(r*10+c);}return points;
+}
+function battleshipCanPlace(cells,points){
+ const occupied=new Set(cells);
+ for(const point of points){if(occupied.has(point))return false;const r=Math.floor(point/10),c=point%10;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const rr=r+dr,cc=c+dc;if(rr>=0&&rr<10&&cc>=0&&cc<10&&occupied.has(rr*10+cc))return false;}}return true;
+}
+function battleshipPlaceDraft(index){
+ const d=battleshipDraftState(),length=BATTLESHIP_SHIPS[d.shipIndex];if(length==null)return false;
+ const points=battleshipPlacementPoints(index,length,d.vertical);if(!points||!battleshipCanPlace(d.cells,points))return false;
  d.cells.push(...points);d.shipIndex++;return true;
+}
+function battleshipRandomFleet(){
+ const cells=[];
+ function place(k){if(k>=BATTLESHIP_SHIPS.length)return true;const len=BATTLESHIP_SHIPS[k],opts=[];
+  for(let i=0;i<100;i++)for(const vertical of [false,true]){const points=battleshipPlacementPoints(i,len,vertical);if(points)opts.push({points,order:Math.random()});}
+  opts.sort((a,b)=>a.order-b.order);
+  for(const o of opts){if(!battleshipCanPlace(cells,o.points))continue;cells.push(...o.points);if(place(k+1))return true;cells.splice(cells.length-o.points.length,o.points.length);}return false;
+ }
+ return place(0)?cells:null;
 }
 function genericGame(a){
  const players=state.players||{},ids=Object.keys(players),meId=me(),hostPlayer=host(),phase=state.phase||"playing";
@@ -296,8 +309,9 @@ function genericGame(a){
   const axisLetters=["A","B","C","D","E","F","G","H","I","J"].map(x=>'<span>'+x+'</span>').join("");
   const axisNumbers=Array.from({length:10},(_,n)=>'<span>'+(n+1)+'</span>').join("");
   const opponentId=ids.find(id=>id!==meId),opponentName=state.players?.[opponentId]?.nickname||"Соперник",myName=state.players?.[meId]?.nickname||nickname;
-  const opponentGrid=phase==="playing"||phase==="finished"
-    ?Array.from({length:100},(_,i)=>'<button class="radar-cell '+(shots.has(i)?(hits.has(i)?"hit":"miss"):"")+'" data-shot="'+i+'" '+(state.activeId!==meId||shots.has(i)||phase==="finished"?"disabled":"")+' aria-label="Координата '+String.fromCharCode(65+(i%10))+(Math.floor(i/10)+1)+'">'+(hits.has(i)?"✦":shots.has(i)?"·":"")+'</button>').join("")
+  const lastShot=state.lastShot||null;
+   const opponentGrid=phase==="playing"||phase==="finished"
+    ?Array.from({length:100},(_,i)=>'<button class="radar-cell '+(shots.has(i)?(hits.has(i)?"hit":"miss"):"")+(lastShot?.playerId===meId&&lastShot.index===i?" last-shot":"")+'" data-shot="'+i+'" '+(state.activeId!==meId||shots.has(i)||phase==="finished"?"disabled":"")+' aria-label="Координата '+String.fromCharCode(65+(i%10))+(Math.floor(i/10)+1)+'">'+(hits.has(i)?"✦":shots.has(i)?"·":"")+'</button>').join("")
     :Array.from({length:100},()=>'<span class="radar-cell is-hidden-cell"></span>').join("");
   const draft=phase==="placement"&&!state.myReady?battleshipDraftState():null;
   const placed=new Set(draft?draft.cells:(state.myShip||[]));
@@ -314,11 +328,14 @@ function genericGame(a){
     if(state.myReady) placementControls='<div class="fleet-wait">Твой флот сохранён. '+(state.opponentReady?"Оба флота готовы — начинаем бой!":"Ожидаем, пока соперник закончит расстановку…")+'</div>';
     else {
       const nextLength=BATTLESHIP_SHIPS[draft.shipIndex];
-      placementControls='<div class="fleet-tools"><div><span class="game-overline">РАССТАНОВКА ФЛОТА</span><strong>'+(draft.shipIndex>=10?"Все корабли размещены":("Корабль "+(draft.shipIndex+1)+" из 10 · "+nextLength+" "+(nextLength===1?"клетка":"клетки")))+'</strong><small>Нажми на поле, чтобы поставить следующий корабль. Корабли не должны соприкасаться.</small></div><button type="button" class="secondary" id="fleetRotate">Повернуть: '+(draft.vertical?"вертикально":"горизонтально")+'</button><button type="button" class="secondary" id="fleetReset">Сбросить</button><button type="button" class="primary" id="fleetConfirm" '+(draft.shipIndex<10?"disabled":"")+'>Подтвердить расстановку</button></div>';
+      placementControls='<div class="fleet-tools"><div><span class="game-overline">РАССТАНОВКА ФЛОТА</span><strong>'+(draft.shipIndex>=10?"Все корабли размещены":("Корабль "+(draft.shipIndex+1)+" из 10 · "+nextLength+" "+(nextLength===1?"клетка":"клетки")))+'</strong><small>Нажми на поле, чтобы поставить следующий корабль. Корабли не должны соприкасаться.</small></div><button type="button" class="secondary" id="fleetRotate">Повернуть: '+(draft.vertical?"вертикально":"горизонтально")+'</button><button type="button" class="secondary" id="fleetRandom">Случайно</button><button type="button" class="secondary" id="fleetReset">Сбросить</button><button type="button" class="primary" id="fleetConfirm" '+(draft.shipIndex<10?"disabled":"")+'>Подтвердить расстановку</button></div>';
     }
   }
   eyebrow="NAVAL COMMAND / FLEET CONTROL";headline=phase==="finished"?"Операция завершена":"Морской бой";subline=phase==="placement"?"Сначала размести свой флот на нижнем поле. Сверху — сектор соперника.": "Сверху — сектор соперника для выстрелов. Снизу — твой флот и результаты попаданий.";
-  body='<div class="radar-status"><span class="radar-pulse"></span><b>'+topStatus+'</b><span>10 × 10</span></div><div class="naval-layout"><section class="radar-panel"><div class="radar-label">ВЕРХНЕЕ ПОЛЕ · '+esc(opponentName.toUpperCase())+'</div>'+board(opponentGrid)+'<div class="radar-legend"><span>✦ попадание</span><span>· промах</span><span>корабли соперника скрыты</span></div></section><section class="own-radar"><div class="radar-label">НИЖНЕЕ ПОЛЕ · '+esc(myName.toUpperCase())+' · ТВОЙ ФЛОТ</div>'+board(own,true)+placementControls+(phase!=="placement"?'<p>Здесь видны твои корабли и выстрелы соперника</p>':'')+'</section></div>'+(phase==="finished"?'<div class="game-result"><span>ПОБЕДИТЕЛЬ</span><h2>'+(state.winner===meId?"ТЫ ПОБЕДИЛ!":"ПОБЕДИЛ СОПЕРНИК")+'</h2></div>':'');
+  const accuracy=shots.size?Math.round(hits.size/shots.size*100):0,misses=shots.size-hits.size;
+   const history=(state.shotHistory||[]).slice(-6).reverse().map(item=>'<div class="naval-history-item"><span class="history-dot '+(item.hit?"hit":"miss")+'"></span><b>'+esc(state.players?.[item.playerId]?.nickname||"Игрок")+'</b><span>'+String.fromCharCode(65+(item.index%10))+(Math.floor(item.index/10)+1)+'</span><em>'+(item.sunk?"Потоплен":item.hit?"Попадание":"Мимо")+'</em></div>').join("")||'<p class="naval-empty">Пока выстрелов не было</p>';
+   const latest=lastShot?'<div class="naval-callout '+(lastShot.hit?"is-hit":"is-miss")+'"><b>'+(lastShot.playerId===meId?"Твой выстрел":"Выстрел соперника")+' · '+String.fromCharCode(65+(lastShot.index%10))+(Math.floor(lastShot.index/10)+1)+'</b><span>'+(lastShot.sunk?"Корабль потоплен!":lastShot.hit?"Попадание — стреляй ещё раз":"Промах — ход переходит сопернику")+'</span></div>':"";
+   body='<div class="radar-status"><span class="radar-pulse"></span><b>'+topStatus+'</b><span>10 × 10</span></div>'+latest+'<div class="naval-layout"><section class="radar-panel"><div class="radar-label">ВЕРХНЕЕ ПОЛЕ · '+esc(opponentName.toUpperCase())+'</div>'+board(opponentGrid)+'<div class="radar-legend"><span>✦ попадание</span><span>· промах</span><span>корабли соперника скрыты</span></div></section><section class="own-radar"><div class="radar-label">НИЖНЕЕ ПОЛЕ · '+esc(myName.toUpperCase())+' · ТВОЙ ФЛОТ</div>'+board(own,true)+placementControls+(phase!=="placement"?'<p>Здесь видны твои корабли и выстрелы соперника</p>':'')+'</section></div>'+(phase!=="placement"?'<section class="naval-stats"><div><span>ПОПАДАНИЯ</span><b>'+hits.size+'</b></div><div><span>ПРОМАХИ</span><b>'+misses+'</b></div><div><span>ТОЧНОСТЬ</span><b>'+accuracy+'%</b></div></section><section class="naval-history"><div class="radar-label">ПОСЛЕДНИЕ ВЫСТРЕЛЫ</div>'+history+'</section>':'')+(phase==="finished"?'<div class="game-result"><span>ПОБЕДИТЕЛЬ</span><h2>'+(state.winner===meId?"ТЫ ПОБЕДИЛ!":"ПОБЕДИЛ СОПЕРНИК")+'</h2><p>Точность твоих выстрелов — '+accuracy+'%.</p></div>':'');
  }else if(gameId==="quiz"||gameId==="truth"){
   const answered=state.answers?.[meId]!==undefined,answerCount=state.answerCount??Object.keys(state.answers||{}).length,opts=gameId==="quiz"?(state.question?.options||[]):["Правда","Ложь"];
   eyebrow=gameId==="quiz"?"KNOWLEDGE ARENA / LIVE ROUND":"FACT CHECK / TRUE OR FALSE";headline=gameId==="quiz"?"Проверь свою эрудицию":"Факт или вымысел?";subline="Выбери ответ до того, как остальные игроки завершат раунд.";
@@ -339,7 +356,8 @@ function genericGame(a){
  a.querySelectorAll("[data-place-cell]").forEach(b=>b.onclick=()=>{if(battleshipPlaceDraft(Number(b.dataset.placeCell)))render();else say("Здесь корабль не помещается или касается другого. Выбери другую клетку.");});
  document.getElementById("fleetRotate")?.addEventListener("click",()=>{battleshipDraftState().vertical=!battleshipDraftState().vertical;render();});
  document.getElementById("fleetReset")?.addEventListener("click",()=>{window.battleshipDraft={cells:[],shipIndex:0,vertical:false};render();});
- document.getElementById("fleetConfirm")?.addEventListener("click",()=>{const d=battleshipDraftState();if(d.shipIndex!==10||d.cells.length!==20){say("Размести все 10 кораблей перед подтверждением.");return;}act("battleship-place-fleet",{cells:d.cells});});
+ document.getElementById("fleetRandom")?.addEventListener("click",()=>{const cells=battleshipRandomFleet();if(!cells){say("Не удалось подобрать расстановку. Попробуй ещё раз.");return;}window.battleshipDraft={cells,shipIndex:10,vertical:false};render();});
+  document.getElementById("fleetConfirm")?.addEventListener("click",()=>{const d=battleshipDraftState();if(d.shipIndex!==10||d.cells.length!==20){say("Размести все 10 кораблей перед подтверждением.");return;}act("battleship-place-fleet",{cells:d.cells});});
 
  a.querySelectorAll("[data-answer]").forEach(b=>b.onclick=()=>act("generic-answer",{answer:b.dataset.answer}));
  document.getElementById("mafiaVoteStart")?.addEventListener("click",()=>act("mafia-begin-vote"));
