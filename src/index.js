@@ -743,6 +743,7 @@ export class GameRoom {
         s.fleets[playerId]=cells;s.placementReady[playerId]=true;
         if(s.order.every(id=>s.placementReady[id])){s.phase="playing";s.activeId=s.order[0];s.turn=1;}
       } else if (action === "battleship-shot") {
+        if (s.disconnectedPlayerIds?.length) return {ok:false,message:"Соперник отключился. Подожди его переподключения."};
         if (s.phase !== "playing" || playerId !== s.activeId) return {ok:false,message:"Сейчас не твой ход."};
         const index = Number(payload.index);
         if (!Number.isInteger(index) || index < 0 || index >= 100) return {ok:false,message:"Выбери координату на поле 10×10."};
