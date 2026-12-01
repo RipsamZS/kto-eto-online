@@ -162,6 +162,20 @@ export class GameRoom {
   }
 
   async alarm() {
+    if (this.gameId === "battleship" && this.partyState?.disconnectedPlayerIds?.length) {
+      const deadline = Number(this.partyState.disconnectDeadline) || Date.now() + 5 * 60 * 1000;
+      if (Date.now() < deadline) {
+        await this.ctx.storage.setAlarm(deadline);
+        return;
+      }
+      this.partyState = null;
+      this.gamePhase = "lobby";
+      this.ended = false;
+      this.broadcast("party-message", {message:"Время ожидания переподключения истекло. Создайте новую партию."});
+      this.broadcastRoster();
+      await this.updateDirectory();
+      return;
+    }
     if (this.gameId === "alias" && this.partyState?.phase === "playing" && this.partyState.deadline) {
       if (Date.now() < this.partyState.deadline) {
         await this.ctx.storage.setAlarm(this.partyState.deadline);
@@ -760,6 +774,13 @@ export class GameRoom {
           s.lastShot = {playerId,index,hit:false,sunk:false,sunkCells:[]}; s.activeId = opponentId; s.turn++;
         }
         s.shotHistory = [...(s.shotHistory || []), {playerId,index,hit,sunk:!!s.lastShot.sunk}].slice(-16);
+      } else if (action === "battleship-forfeit") {
+        const opponentId = s.order?.find(id => id !== playerId);
+        if (!opponentId) return {ok:false,message:"Соперник не найден."};
+        s.phase = "finished";
+        s.winner = opponentId;
+        s.forfeit = playerId;
+        this.ended = true;
       } else return {ok:false,message:"Неизвестное действие."};
     } else return {ok:false,message:"Неизвестное действие."};
     this.partySendState();
@@ -768,8 +789,19 @@ export class GameRoom {
 
   async removePlayer(playerId) {
     if (!this.players.has(playerId)) return;
-
+    const preserveBattleship = this.gameId === "battleship" && this.partyState && this.partyState.phase !== "finished";
     this.players.delete(playerId);
+    if (preserveBattleship) {
+      const disconnected = new Set(this.partyState.disconnectedPlayerIds || []);
+      disconnected.add(playerId);
+      this.partyState.disconnectedPlayerIds = [...disconnected];
+      this.partyState.disconnectDeadline = Date.now() + 5 * 60 * 1000;
+      await this.ctx.storage.setAlarm(this.partyState.disconnectDeadline).catch(() => {});
+      this.broadcast("player-left", {playersCount:this.players.size,maxPlayers:this.maxPlayers});
+      this.broadcastRoster();
+      await this.updateDirectory();
+      return;
+    }
     this.playerProfiles.delete(playerId);
     for (const [id, profile] of [...this.playerProfiles.entries()]) {
       if (profile.testBot) { this.players.delete(id); this.playerProfiles.delete(id); this.secretCharacters.delete(id); this.ready.delete(id); }
@@ -1274,7 +1306,8 @@ export class GameRoom {
 
       // В «Элиас» разрешаем подключение новых игроков даже после старта.
       // Остальные игры сохраняют прежнее ограничение.
-      if ((this.partyState && this.gameId !== "alias") || (this.gameId === "who-am-i" && this.gamePhase !== "lobby")) {
+      const reconnectingBattleship = this.gameId === "battleship" && !!this.partyState && (this.partyState.disconnectedPlayerIds || []).includes(playerId);
+      if ((this.partyState && this.gameId !== "alias" && !reconnectingBattleship) || (this.gameId === "who-am-i" && this.gamePhase !== "lobby")) {
         reply({ ok:false, message:"Игра уже началась. Для следующей партии создай новую комнату." });
         return;
       }
@@ -1305,6 +1338,15 @@ export class GameRoom {
           avatar: typeof profile.avatar === "string" && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(profile.avatar) && profile.avatar.length <= 700000 ? profile.avatar : "🙂",
           seatIndex: this.gameId === "mafia" ? Array.from({length:this.maxPlayers},(_,i)=>i).find(i=>![...this.playerProfiles.values()].some(p=>p.seatIndex===i)) ?? null : null
         });
+      }
+      if (reconnectingBattleship) {
+        this.partyState.disconnectedPlayerIds = (this.partyState.disconnectedPlayerIds || []).filter(id => id !== playerId);
+        this.partyState.players[playerId] = this.playerProfiles.get(playerId) || this.partyState.players[playerId];
+        if (!this.partyState.disconnectedPlayerIds.length) {
+          delete this.partyState.disconnectedPlayerIds;
+          delete this.partyState.disconnectDeadline;
+          await this.clearTurnTimer();
+        }
       }
       // Подхватываем вошедшего игрока в текущую партию «Элиас», не сбивая текущий ход.
       if (this.gameId === "alias" && this.partyState && this.partyState.phase !== "finished") {
@@ -1339,6 +1381,7 @@ export class GameRoom {
         hostPlayerId: this.hostPlayerId
       }, socket);
       this.broadcastRoster();
+      if (reconnectingBattleship) this.partySendState();
       if (this.gameId === "alias" && !this.aliasTeams) this.aliasTeams = {};
       if (this.gameId === "who-am-i") this.send(socket, "who-am-i-chat-history", {messages:this.chatMessages.slice(-100)});
 
