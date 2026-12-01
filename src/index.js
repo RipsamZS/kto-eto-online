@@ -310,6 +310,9 @@ export class GameRoom {
         view.myShots = [...(s.shotsByPlayer?.[id] || [])];
         view.myHits = [...(s.hitsByPlayer?.[id] || [])];
         view.incoming = [...(s.incomingByPlayer?.[id] || [])];
+        view.sunkCells = [...(s.sunkByPlayer?.[id] || [])];
+        view.sunkIncoming = [...(s.sunkByPlayer?.[opponentId] || [])];
+        delete view.sunkByPlayer;
         view.fleetSize = view.myShip.length;
         delete view.fleets;
         delete view.shotsByPlayer;
@@ -402,7 +405,7 @@ export class GameRoom {
         shotsByPlayer:{[ids[0]]:[],[ids[1]]:[]},
         hitsByPlayer:{[ids[0]]:[],[ids[1]]:[]},
         incomingByPlayer:{[ids[0]]:[],[ids[1]]:[]},
-        winner:null, lastShot:null, shotHistory:[]
+        winner:null, lastShot:null, shotHistory:[], sunkByPlayer:{[ids[0]]:[],[ids[1]]:[]}
       };
     } else return {ok:false,message:"Эта игра пока не поддерживает общий запуск."};
     this.gamePhase="playing"; this.ended=false;
@@ -747,6 +750,8 @@ export class GameRoom {
             }
           }
           const sunk = component.every(cell => s.hitsByPlayer[playerId].includes(cell));
+          s.sunkByPlayer ||= Object.fromEntries(s.order.map(id => [id, []]));
+          if (sunk) s.sunkByPlayer[playerId] = [...new Set([...(s.sunkByPlayer[playerId] || []), ...component])];
           s.lastShot = {playerId,index,hit:true,sunk,sunkCells:sunk?component:[]};
           if (s.hitsByPlayer[playerId].length >= s.fleets[opponentId].length) {
             s.phase = "finished"; s.winner = playerId; this.ended = true;
