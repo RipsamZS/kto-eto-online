@@ -1944,7 +1944,7 @@ export default {
     };
     // Battleship v4: serve the isolated page without legacy room-menu script injection.
     if ((pathname === "/games/battleship" || pathname === "/games/battleship/" || pathname === "/games/battleship/index.html") && ext === "html") {
-      const page = await env.KAZO_STATIC.get("/games/battleship/index-v10.html");
+      const page = await env.KAZO_STATIC.get("/games/battleship/index-v11.html");
       if (!page) return new Response("Battleship page is temporarily unavailable.", { status: 503, headers });
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
     }
