@@ -1921,7 +1921,8 @@ export default {
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
     }
     if ((pathname === "/games/battleship" || pathname === "/games/battleship/" || pathname === "/games/battleship/index.html") && ext === "html") {
-      const page = await new Response(asset.value).text();
+      const savedPage = await env.KAZO_STATIC.get("/games/battleship/index-v3.html");
+      const page = savedPage || await new Response(asset.value).text();
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
     }
         if (pathname === "/games/who-am-i" || pathname === "/games/who-am-i/" || pathname === "/games/who-am-i/index.html") {
