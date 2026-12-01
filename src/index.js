@@ -1916,11 +1916,7 @@ export default {
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
     }
     if ((pathname === "/games/battleship" || pathname === "/games/battleship/" || pathname === "/games/battleship/index.html") && ext === "html") {
-      let page = await new Response(asset.value).text();
-      page = page.replace("/games/battleship/assets/party-game.css?v=room-menu-roles-20261127", "/games/battleship/assets/party-game-naval-v1.css");
-      page = page.replace("/games/battleship/assets/party-game.js?v=room-menu-roles-20261127", "/games/battleship/assets/party-game-naval-v1.js");
-      page = cleanRoomMenuScripts(page);
-      page = page.replace("</body>", '<script src="/room-menu-spy-match-v10.js"></script><script src="/room-entry-buttons-v1.js?v=20261128-buttons"></script></body>');
+      const page = await new Response(asset.value).text();
       return new Response(request.method === "HEAD" ? null : page, { status: 200, headers });
     }
         if (pathname === "/games/who-am-i" || pathname === "/games/who-am-i/" || pathname === "/games/who-am-i/index.html") {
