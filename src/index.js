@@ -402,7 +402,7 @@ export class GameRoom {
         shotsByPlayer:{[ids[0]]:[],[ids[1]]:[]},
         hitsByPlayer:{[ids[0]]:[],[ids[1]]:[]},
         incomingByPlayer:{[ids[0]]:[],[ids[1]]:[]},
-        winner:null, lastShot:null
+        winner:null, lastShot:null, shotHistory:[]
       };
     } else return {ok:false,message:"Эта игра пока не поддерживает общий запуск."};
     this.gamePhase="playing"; this.ended=false;
@@ -737,13 +737,24 @@ export class GameRoom {
         s.incomingByPlayer[opponentId].push(index);
         if (hit) {
           s.hitsByPlayer[playerId].push(index);
-          s.lastShot = {playerId,index,hit:true};
+          const remaining = new Set(s.fleets[opponentId]), stack = [index], component = [];
+          remaining.delete(index);
+          while (stack.length) {
+            const cell = stack.pop(); component.push(cell);
+            const row = Math.floor(cell / 10), col = cell % 10;
+            for (const next of [row > 0 ? cell - 10 : -1, row < 9 ? cell + 10 : -1, col > 0 ? cell - 1 : -1, col < 9 ? cell + 1 : -1]) {
+              if (next >= 0 && remaining.has(next)) { remaining.delete(next); stack.push(next); }
+            }
+          }
+          const sunk = component.every(cell => s.hitsByPlayer[playerId].includes(cell));
+          s.lastShot = {playerId,index,hit:true,sunk,sunkCells:sunk?component:[]};
           if (s.hitsByPlayer[playerId].length >= s.fleets[opponentId].length) {
             s.phase = "finished"; s.winner = playerId; this.ended = true;
           }
         } else {
-          s.lastShot = {playerId,index,hit:false}; s.activeId = opponentId; s.turn++;
+          s.lastShot = {playerId,index,hit:false,sunk:false,sunkCells:[]}; s.activeId = opponentId; s.turn++;
         }
+        s.shotHistory = [...(s.shotHistory || []), {playerId,index,hit,sunk:!!s.lastShot.sunk}].slice(-16);
       } else return {ok:false,message:"Неизвестное действие."};
     } else return {ok:false,message:"Неизвестное действие."};
     this.partySendState();
