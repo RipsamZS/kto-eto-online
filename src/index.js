@@ -1159,7 +1159,13 @@ export class GameRoom {
     const clientIp = request.headers.get("CF-Connecting-IP") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
     const identitySource = clientIp ? this.gameId + ":" + this.roomId + ":" + clientIp : crypto.randomUUID();
     const identityHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identitySource));
-    const playerId = "ip_" + Array.from(new Uint8Array(identityHash)).slice(0, 16).map(b=>b.toString(16).padStart(2,"0")).join("");
+    const ipPlayerId = "ip_" + Array.from(new Uint8Array(identityHash)).slice(0, 16).map(b=>b.toString(16).padStart(2,"0")).join("");
+    // Battleship uses the browser-stable player token so two players on the same Wi-Fi do not collide.
+    // Other games retain their existing IP-based identity behavior.
+    const requestedPlayerId = url.searchParams.get("player") || "";
+    const playerId = this.gameId === "battleship" && /^[0-9a-f-]{36}$/i.test(requestedPlayerId)
+      ? "client_" + requestedPlayerId.toLowerCase()
+      : ipPlayerId;
 
     server.send(JSON.stringify({
       event: "connected",
@@ -1870,7 +1876,7 @@ export default {
       const roomId = String(url.searchParams.get("id") || "").trim().toUpperCase();
       const gameId = url.searchParams.get("game") || "who-is-it";
 
-      if (!/^[A-Z0-9_-]{3,16}$/.test(roomId) || !["who-is-it","who-am-i","alias","codenames","spy","imaginarium","mafia","bunker"].includes(gameId)) {
+      if (!/^[A-Z0-9_-]{3,16}$/.test(roomId) || !["who-is-it","who-am-i","alias","codenames","spy","imaginarium","mafia","bunker","battleship"].includes(gameId)) {
         return new Response("Неверный код комнаты", {
           status: 400
         });
