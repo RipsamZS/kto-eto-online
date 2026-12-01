@@ -171,6 +171,10 @@ export class GameRoom {
       this.partyState = null;
       this.gamePhase = "lobby";
       this.ended = false;
+      if (!this.hostPlayerId || !this.players.has(this.hostPlayerId)) {
+        this.hostPlayerId = [...this.players.keys()].find(id => !this.playerProfiles.get(id)?.testBot) || null;
+        for (const [id, socket] of this.players) this.send(socket, "room-host-changed", {hostPlayerId:this.hostPlayerId,isHost:id===this.hostPlayerId});
+      }
       this.broadcast("party-message", {message:"Время ожидания переподключения истекло. Создайте новую партию."});
       this.broadcastRoster();
       await this.updateDirectory();
@@ -1330,7 +1334,7 @@ export class GameRoom {
       }
 
       this.players.set(playerId, socket);
-      if (this.gameId === "alias" && !this.hostPlayerId) this.hostPlayerId = playerId;
+      if ((this.gameId === "alias" || this.gameId === "battleship") && !this.hostPlayerId) this.hostPlayerId = playerId;
       // При повторном подключении с того же IP сохраняем профиль, команду и место.
       if (!this.playerProfiles.has(playerId)) {
         const profile = data.profile || {};
