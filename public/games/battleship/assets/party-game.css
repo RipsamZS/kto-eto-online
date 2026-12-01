@@ -1214,3 +1214,34 @@ body[data-game="battleship"] .game-console-redesign .radar-cell.miss{background:
 body[data-game="battleship"] .game-console-redesign .own-cell.ship{background:#28666b!important;border-color:#5bc9c2!important;color:#e1ffff!important}
 body[data-game="battleship"] .game-console-redesign button.own-cell{cursor:pointer}
 @media(max-width:520px){body[data-game="battleship"] .radar-coords{grid-template-columns:18px repeat(10,minmax(0,1fr));gap:2px}body[data-game="battleship"] .radar-grid{grid-template-columns:18px minmax(0,1fr);gap:3px}}
+
+/* Battleship-only dark naval command console */
+body[data-game="battleship"]{--game-bg:#081522;--game-ink:#e7f2fb;--game-muted:#9bb0c2;--game-line:#294257;--game-surface:#102234;--game-surface-2:#142b40;--game-accent:#35a7b5;--game-accent-dark:#176b7b;--game-art:radial-gradient(ellipse at 14% 0%,#123b50 0,transparent 42%),radial-gradient(ellipse at 92% 78%,#173b49 0,transparent 38%),linear-gradient(145deg,#07131f,#0b1c2a 65%,#0a1724);--game-shadow:0 20px 55px #0005}
+body[data-game="battleship"] .hero h1,body[data-game="battleship"] .panel h2,body[data-game="battleship"] .panel h3{color:#e8f4fc}
+body[data-game="battleship"] .top a{background:#102638;color:#bceaf0;border-color:#31536a}
+body[data-game="battleship"] .game-console-redesign{background:linear-gradient(145deg,#102638,#0c1d2c);border:1px solid #29485d;box-shadow:0 24px 70px #0006}
+body[data-game="battleship"] .radar-panel,body[data-game="battleship"] .own-radar{background:linear-gradient(155deg,#10283a,#0b1d2c);border:1px solid #29485d;border-radius:20px;box-shadow:inset 0 1px #ffffff08,0 12px 30px #0003}
+body[data-game="battleship"] .radar-label{color:#8ed6dd;letter-spacing:.13em}
+body[data-game="battleship"] .radar-status{background:#102b3e;border:1px solid #2b566b;color:#d9f3f5;border-radius:14px}
+body[data-game="battleship"] .radar-cell,body[data-game="battleship"] .own-cell{aspect-ratio:1;min-width:0;border-radius:5px!important;background:linear-gradient(145deg,#183c54,#102b40)!important;border:1px solid #31546c!important;color:#d9edf8!important;box-shadow:inset 0 1px #ffffff0a,0 2px 4px #0003}
+body[data-game="battleship"] .radar-cell:not(:disabled):hover{background:#23536a!important;border-color:#67c9d0!important}
+body[data-game="battleship"] .radar-cell.hit,body[data-game="battleship"] .own-cell.incoming.ship{background:linear-gradient(145deg,#bd5960,#74323e)!important;border-color:#f18c91!important;color:white!important}
+body[data-game="battleship"] .radar-cell.miss,body[data-game="battleship"] .own-cell.incoming:not(.ship){background:#1b2b39!important;border-color:#526b7d!important;color:#9eb3c2!important}
+body[data-game="battleship"] .radar-cell.last-shot{outline:2px solid #f4d36d;outline-offset:1px;z-index:1}
+body[data-game="battleship"] .own-cell.ship:not(.incoming){background:linear-gradient(145deg,#287d80,#18565e)!important;border-color:#65d4cc!important;color:#efffff!important}
+body[data-game="battleship"] .fleet-tools{background:#0b1b29;border:1px solid #29485d;border-radius:16px;padding:15px}
+body[data-game="battleship"] .naval-callout{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;margin:12px 0;border:1px solid #31566b;border-radius:14px;background:#102b3e;color:#d9f4f4}
+body[data-game="battleship"] .naval-callout span{color:#a9c5d3;text-align:right}
+body[data-game="battleship"] .naval-callout.is-hit{border-color:#9c535d;background:#38232e}
+body[data-game="battleship"] .naval-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+body[data-game="battleship"] .naval-stats>div{display:grid;gap:5px;padding:14px;border:1px solid #29485d;border-radius:14px;background:#102638}
+body[data-game="battleship"] .naval-stats span{font-size:10px;letter-spacing:.12em;color:#8caabd;font-weight:800}
+body[data-game="battleship"] .naval-stats b{font:700 26px "Space Grotesk",sans-serif;color:#e3f6fa}
+body[data-game="battleship"] .naval-history{padding:15px;border:1px solid #29485d;border-radius:16px;background:#0c1d2c}
+body[data-game="battleship"] .naval-history-item{display:grid;grid-template-columns:10px minmax(0,1fr) 44px auto;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid #ffffff0d;color:#d4e4ee;font-size:13px}
+body[data-game="battleship"] .naval-history-item em{font-style:normal;color:#9db7c7;font-size:11px;text-align:right}
+body[data-game="battleship"] .history-dot{width:8px;height:8px;border-radius:50%;background:#73899a}
+body[data-game="battleship"] .history-dot.hit{background:#ef8b91}
+body[data-game="battleship"] .naval-empty{margin:8px 0;color:#91a9ba}
+body[data-game="battleship"] .game-result{border:1px solid #3d7580;background:linear-gradient(145deg,#123b46,#102637);color:#e6fbfb;border-radius:18px}
+@media(max-width:720px){body[data-game="battleship"] .naval-callout{align-items:flex-start;flex-direction:column}body[data-game="battleship"] .naval-stats{gap:6px}body[data-game="battleship"] .naval-stats>div{padding:10px}body[data-game="battleship"] .naval-stats b{font-size:21px}}
