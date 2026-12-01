@@ -1488,6 +1488,13 @@ export class GameRoom {
       if (this.gameId === "alias" && !this.aliasTeams) this.aliasTeams = {};
       if (this.gameId === "who-am-i") this.send(socket, "who-am-i-chat-history", {messages:this.chatMessages.slice(-100)});
 
+      // Battleship starts immediately when the second player joins: no waiting-room screen.
+      // partyStart() sets partyState synchronously, so concurrent join handlers cannot start it twice.
+      if (this.gameId === "battleship" && this.players.size === 2 && !this.partyState) {
+        const started = this.partyStart();
+        if (!started.ok) this.send(socket, "party-message", {message: started.message || "Не удалось начать Морской бой."});
+      }
+
       await this.updateDirectory();
       if (this.gameId === "mafia" && this.players.size >= this.maxPlayers && this.players.size >= 4) {
         this.partyStart();
